@@ -148,7 +148,20 @@ function splitExistingConsolidated(text) {
  * @returns {{changed: boolean, body: object, report: object}}
  * @throws {NormalizationError} when the request cannot be transformed safely.
  */
-export function normalizeResponsesRequest(body) {
+export function normalizeResponsesRequest(body, options = {}) {
+  // How `original_position` is encoded.
+  //
+  //   'ordinal' (default) — 1-based sequence among the control messages.
+  //   'index'             — the literal input-array index.
+  //
+  // The consolidated control message is the LEADING text of the prompt, so any
+  // value in it that changes between turns moves the very beginning of the
+  // prompt and truncates llama.cpp's longest-common-prefix cache reuse — forcing
+  // a full re-prefill of the entire context. Array indices shift whenever Codex
+  // rewrites history (notably on compaction); ordinals do not. Ordinals carry
+  // the chronological ORDER, which is what the preamble's "later blocks
+  // supersede earlier blocks" rule actually depends on.
+  const positionMode = options.positionMode === 'index' ? 'index' : 'ordinal';
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     throw new NormalizationError(
       'invalid_body',
@@ -217,12 +230,15 @@ export function normalizeResponsesRequest(body) {
     relocated.push({ role: 'instructions', position: 'instructions' });
   }
 
-  for (const idx of controlIndices) {
+  controlIndices.forEach((idx, ordinal) => {
     const item = input[idx];
     const text = extractControlText(item, idx);
-    blocks.push(buildBlock(item.role, idx, text));
+    const position = positionMode === 'index' ? idx : ordinal + 1;
+    blocks.push(buildBlock(item.role, position, text));
+    // The report keeps the true array index for logging/diagnostics regardless
+    // of what is emitted into the prompt.
     relocated.push({ role: item.role, position: idx });
-  }
+  });
 
   const consolidated = `${CONTROL_PREAMBLE}\n\n${blocks.join('\n')}`;
 

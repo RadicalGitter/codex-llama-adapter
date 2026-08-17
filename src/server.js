@@ -154,7 +154,7 @@ export function createAdapterServer(options = {}) {
 
       let result;
       try {
-        result = normalizeResponsesRequest(parsed);
+        result = normalizeResponsesRequest(parsed, { positionMode: cfg.controlPositionMode });
       } catch (err) {
         if (err instanceof NormalizationError) {
           adapterError(

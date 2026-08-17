@@ -146,6 +146,7 @@ Upstream statuses and bodies are relayed verbatim.
 | `ADAPTER_UPSTREAM_PORT` | `7332` |
 | `ADAPTER_UPSTREAM_TIMEOUT_MS` | `0` (disabled — long generations are legitimate) |
 | `ADAPTER_KEEPALIVE_TIMEOUT_MS` | `65000` |
+| `ADAPTER_CONTROL_POSITION_MODE` | `ordinal` (`index` restores literal array indices) |
 | `ADAPTER_LOG_LEVEL` | `info` |
 | `ADAPTER_LOG_FILE` | unset |
 | `ADAPTER_MAX_BODY_BYTES` | `268435456` |
@@ -183,9 +184,13 @@ They include a real tool call and a real vision request using a PNG generated on
 - llama-server may independently reject Codex tool types such as `namespace` or
   `web_search`. That is a separate backend issue; tool definitions pass through untouched.
 - Compressed request bodies on `/v1/responses` are rejected with 415.
-- Relocation changes the leading prompt block, which invalidates the backend's prompt
-  prefix cache for that turn. Requests needing no relocation are forwarded byte-for-byte
-  and cache normally.
+- Relocation changes the leading prompt block, so introducing a *new* control message
+  invalidates the backend's prompt prefix cache for that turn. This is inherent to
+  front-loading control messages and cannot be avoided. What *is* avoided: `original_position`
+  defaults to a stable ordinal rather than the input-array index, so a control message whose
+  index shifts (as happens when Codex rewrites history during compaction) no longer perturbs
+  the leading block on its own. Set `ADAPTER_CONTROL_POSITION_MODE=index` to restore literal
+  indices. Requests needing no relocation are forwarded byte-for-byte and cache normally.
 - No retry logic. A failure is reported once, accurately.
 
 ## License

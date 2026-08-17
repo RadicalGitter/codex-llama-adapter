@@ -27,7 +27,7 @@ test('T04 late developer reproduction becomes template-legal', () => {
 
   // Complete original text preserved, with its original position recorded.
   const control = body.input[0].content[0].text;
-  assert.match(control, /<codex_control_message original_role="developer" original_position="1">/);
+  assert.match(control, /<codex_control_message original_role="developer" original_position="1">/); // ordinal 1
   assert.match(control, /answer briefly/);
   assert.ok(control.startsWith(CONTROL_PREAMBLE));
 
@@ -85,7 +85,7 @@ test('T06 multiple late developer messages keep full text and order', () => {
 
   const control = out.body.input[0].content[0].text;
   const positions = [...control.matchAll(/original_position="(\d+)"/g)].map((m) => m[1]);
-  assert.deepEqual(positions, ['0', '3', '5'], 'blocks appear in original input order');
+  assert.deepEqual(positions, ['1', '2', '3'], 'ordinals reflect original order, stable across turns');
 
   // Every original text is present, complete.
   for (const t of ['FIRST-BASE', 'SECOND-TURN', 'THIRD-TURN']) {
@@ -124,7 +124,7 @@ test('T07 mixed system and developer messages consolidate with roles recorded', 
   const pairs = [...control.matchAll(/original_role="(\w+)" original_position="(\d+)"/g)].map(
     (m) => `${m[1]}@${m[2]}`,
   );
-  assert.deepEqual(pairs, ['system@0', 'developer@2', 'system@4']);
+  assert.deepEqual(pairs, ['system@1', 'developer@2', 'system@3']);
 
   // Exactly one leading control message results.
   assert.equal(simulateJinja(out.body).numSys, 1);
@@ -432,4 +432,47 @@ test('T-shape the preamble states the four required facts', () => {
   assert.match(CONTROL_PREAMBLE, /solely for backend template compatibility/);
   assert.match(CONTROL_PREAMBLE, /original_position/);
   assert.match(CONTROL_PREAMBLE, /supersede earlier blocks only where they actually conflict/);
+});
+
+// ---------------------------------------------------------------------------
+// Prompt-cache stability: the LEADING control text must not change between
+// turns just because the conversation grew. Any drift there truncates
+// llama.cpp's prefix-cache reuse and forces a full re-prefill of the context.
+// ---------------------------------------------------------------------------
+test('T-cache leading control text is identical across turns as the array grows', () => {
+  const dev = msg('developer', 'STABLE developer content');
+  const turn1 = { instructions: 'INSTR', input: [msg('user', 'u1'), msg('assistant', 'a1'), dev] };
+  const turn2 = {
+    instructions: 'INSTR',
+    input: [msg('user', 'u1'), msg('assistant', 'a1'), msg('user', 'u2'), msg('assistant', 'a2'), dev],
+  };
+  const a = normalizeResponsesRequest(turn1).body.instructions;
+  const b = normalizeResponsesRequest(turn2).body.instructions;
+  assert.equal(a, b, 'control block drifted between turns — prefix cache would be lost');
+});
+
+test('T-cache index mode reproduces the old, drifting behaviour', () => {
+  const dev = msg('developer', 'STABLE developer content');
+  const turn1 = { instructions: 'I', input: [msg('user', 'u1'), dev] };
+  const turn2 = { instructions: 'I', input: [msg('user', 'u1'), msg('user', 'u2'), dev] };
+  const opt = { positionMode: 'index' };
+  assert.match(normalizeResponsesRequest(turn1, opt).body.instructions, /original_position="1"/);
+  assert.match(normalizeResponsesRequest(turn2, opt).body.instructions, /original_position="2"/);
+  assert.notEqual(
+    normalizeResponsesRequest(turn1, opt).body.instructions,
+    normalizeResponsesRequest(turn2, opt).body.instructions,
+  );
+});
+
+test('T-cache ordinals still encode chronological order', () => {
+  const out = normalizeResponsesRequest({
+    input: [msg('developer', 'FIRST'), msg('user', 'u'), msg('developer', 'SECOND'), msg('user', 'u2'), msg('system', 'THIRD')],
+  });
+  const control = out.body.input[0].content[0].text;
+  const seq = [...control.matchAll(/original_position="(\d+)"/g)].map((m) => m[1]);
+  assert.deepEqual(seq, ['1', '2', '3']);
+  assert.ok(control.indexOf('FIRST') < control.indexOf('SECOND'));
+  assert.ok(control.indexOf('SECOND') < control.indexOf('THIRD'));
+  // The report still carries the true array indices for diagnostics.
+  assert.deepEqual(out.report.relocated.map((r) => r.position), [0, 2, 4]);
 });

@@ -20,6 +20,10 @@ export function resolveConfig(env = process.env, overrides = {}) {
     // Must exceed the client's idle-pool timeout so the adapter never closes
     // a pooled connection out from under Codex.
     keepAliveTimeoutMs: Number(env.ADAPTER_KEEPALIVE_TIMEOUT_MS || 65000),
+    // 'ordinal' (default) keeps the leading control block stable across turns
+    // so the backend prompt cache survives. 'index' restores the literal
+    // input-array index at the cost of cache churn.
+    controlPositionMode: env.ADAPTER_CONTROL_POSITION_MODE === 'index' ? 'index' : 'ordinal',
     ...overrides,
   };
 
