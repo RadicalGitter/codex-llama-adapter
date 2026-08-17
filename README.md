@@ -96,7 +96,7 @@ and disabling upstream connection pooling — both silently truncate long stream
 ## Install and run
 
 ```bash
-git clone https://github.com/radicalgitter/codex-llama-adapter.git
+git clone https://github.com/RadicalGitter/codex-llama-adapter.git
 cd codex-llama-adapter
 node bin/adapter.js
 ```
