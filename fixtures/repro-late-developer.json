@@ -1,0 +1,25 @@
+{
+  "model": "Qwen3.8-27B-NVFP4-MTP-MEDIUM",
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "hello"
+        }
+      ]
+    },
+    {
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "answer briefly"
+        }
+      ]
+    }
+  ],
+  "stream": false,
+  "max_output_tokens": 8
+}

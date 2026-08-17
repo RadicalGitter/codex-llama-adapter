@@ -1,0 +1,9 @@
+node_modules/
+
+# Metadata-only request log written when ADAPTER_LOG_FILE is set.
+logs/
+
+# Diagnostic mode fixtures. These contain COMPLETE prompt text, tool
+# arguments, reasoning and image data from real conversations. Never commit.
+.diagnostics/
+*.diagnostics/

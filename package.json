@@ -1,0 +1,19 @@
+{
+  "name": "codex-llama-adapter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local compatibility adapter between Codex (Responses API) and llama-server, fixing 'System message must be at the beginning.' for Qwen chat templates.",
+  "type": "module",
+  "bin": {
+    "codex-llama-adapter": "bin/adapter.js"
+  },
+  "scripts": {
+    "start": "node bin/adapter.js",
+    "test": "node --test \"test/*.test.js\"",
+    "test:integration": "node --test \"test/integration.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {}
+}
